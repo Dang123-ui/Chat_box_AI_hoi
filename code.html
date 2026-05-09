@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <link id="favicon" rel="icon" href="/assets/doctor_avatar.json" />
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI hỏi</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.12.2/lottie.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            primary: "#56B6C6",
+            "primary-dark": "#2f8f9f",
+            "primary-soft": "#dff5f8",
+            surface: "#fbfdfe",
+            "surface-low": "#eef8fa",
+            "surface-high": "#ffffff",
+            outline: "#d6e6ea",
+            text: "#172126",
+            muted: "#637177"
+          },
+          fontFamily: {
+            display: ["Manrope", "sans-serif"],
+            body: ["Inter", "sans-serif"]
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    .material-symbols-outlined {
+      font-variation-settings: "FILL" 0, "wght" 400, "GRAD" 0, "opsz" 24;
+    }
+
+    .material-symbols-outlined.filled {
+      font-variation-settings: "FILL" 1, "wght" 500, "GRAD" 0, "opsz" 24;
+    }
+
+    body {
+      font-family: Inter, sans-serif;
+    }
+
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="h-screen overflow-hidden bg-surface text-text font-body">
+  <header class="fixed top-0 left-0 z-50 flex h-16 w-full items-center justify-between border-b border-outline bg-white/95 px-4 shadow-sm backdrop-blur md:px-6">
+    <div class="flex items-center gap-3">
+      <div id="doctor-avatar" class="h-16 w-16 overflow-hidden rounded-full border-2 border-primary bg-white p-0.5 shadow-sm"></div>
+      <div>
+        <h1 class="font-display text-2xl font-extrabold leading-6 text-primary-dark">AI hỏi</h1>
+        <p class="hidden text-sm text-muted sm:block">Trợ lý hỏi đáp y tế dựa trên RAG</p>
+      </div>
+    </div>
+    <div class="hidden flex-1 justify-center md:flex">
+      <span class="rounded-full border border-primary/30 bg-primary-soft px-4 py-2 text-sm font-semibold text-primary-dark">Chatbox y tế AI</span>
+    </div>
+    <div class="flex items-center gap-2">
+      <button id="new-chat-top" class="rounded-full p-2 text-muted transition hover:bg-primary-soft hover:text-primary-dark" title="Cuộc trò chuyện mới">
+        <span class="material-symbols-outlined">add_comment</span>
+      </button>
+      <button class="rounded-full p-2 text-muted transition hover:bg-primary-soft hover:text-primary-dark" title="Trợ giúp">
+        <span class="material-symbols-outlined">help_outline</span>
+      </button>
+    </div>
+  </header>
+
+  <div class="flex h-full pt-16">
+    <aside class="hidden w-[292px] shrink-0 flex-col border-r border-outline bg-surface-low py-4 md:flex">
+      <div class="px-4">
+        <button id="new-chat" class="flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-primary-dark">
+          <span class="material-symbols-outlined">add</span>
+          Cuộc trò chuyện mới
+        </button>
+      </div>
+
+      <div class="mt-6 flex min-h-0 flex-1 flex-col px-4">
+        <label for="pipeline" class="mb-2 block text-xs font-bold uppercase tracking-wide text-muted">Pipeline</label>
+        <select id="pipeline" class="w-full rounded-lg border-outline bg-white text-sm text-text focus:border-primary focus:ring-primary">
+          <option value="A">A - Base LLM only</option>
+          <option value="B">B - Base LLM + RAG</option>
+          <option value="C">C - Fine-tuned LLM only</option>
+          <option value="D" selected>D - Fine-tuned LLM + RAG</option>
+        </select>
+      </div>
+
+      <div class="mt-6 flex min-h-0 flex-1 flex-col px-4">
+        <div class="mb-2 flex items-center justify-between">
+          <p class="text-xs font-bold uppercase tracking-wide text-muted">Lịch sử chat</p>
+          <button id="clear-history" class="rounded p-1 text-muted transition hover:bg-white hover:text-primary-dark" title="Xóa lịch sử">
+            <span class="material-symbols-outlined text-[18px]">delete</span>
+          </button>
+        </div>
+        <div id="chat-history" class="no-scrollbar flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto">
+          <p class="rounded-lg border border-dashed border-outline bg-white/60 px-3 py-3 text-sm text-muted">Chưa có cuộc trò chuyện nào.</p>
+        </div>
+      </div>
+
+      <div class="mt-auto border-t border-outline px-4 pt-4">
+        <p class="text-xs leading-5 text-muted">AI chỉ hỗ trợ tham khảo thông tin y tế, không thay thế bác sĩ hoặc chẩn đoán chuyên môn.</p>
+      </div>
+    </aside>
+
+    <main class="relative flex min-w-0 flex-1 flex-col bg-surface">
+      <div id="chat-feed" class="no-scrollbar flex-1 overflow-y-auto px-4 py-6 md:px-8">
+        <div class="mx-auto flex max-w-[840px] flex-col gap-6">
+          <div class="flex justify-center">
+            <span class="rounded-full border border-outline bg-surface-low px-3 py-1 text-xs font-semibold text-muted">Hôm nay</span>
+          </div>
+          <div class="flex gap-4 items-end">
+            <div class="bot-avatar flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full border border-primary bg-white p-0.5 shadow-sm">
+              <span class="material-symbols-outlined filled text-primary-dark">health_and_safety</span>
+            </div>
+            <div class="max-w-[86%] rounded-2xl rounded-bl-sm border border-outline bg-white px-5 py-4 text-[15px] leading-7 text-text shadow-sm">
+              Xin chào, tôi là <strong>AI hỏi</strong>. Bạn có thể đặt câu hỏi y tế; nếu chọn pipeline B hoặc D, hệ thống sẽ truy hồi dữ liệu và hiển thị nguồn.
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="border-t border-outline bg-surface/95 p-4 backdrop-blur md:px-8 md:py-5">
+        <div class="mx-auto flex max-w-[840px] flex-col gap-3">
+          <form id="chat-form" class="flex items-center gap-2 rounded-xl border border-outline bg-white p-2 shadow-sm transition focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20">
+            <button type="button" class="rounded-lg p-2 text-muted transition hover:bg-primary-soft hover:text-primary-dark" title="Đính kèm">
+              <span class="material-symbols-outlined">attach_file</span>
+            </button>
+            <input id="message-input" class="min-w-0 flex-1 border-none bg-transparent px-1 py-3 text-[15px] text-text placeholder:text-muted focus:ring-0" placeholder="Nhập câu hỏi sức khỏe của bạn..." autocomplete="off" />
+            <button id="send-button" type="submit" class="flex h-11 w-11 items-center justify-center rounded-lg bg-primary text-white transition hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-60" title="Gửi">
+              <span class="material-symbols-outlined">send</span>
+            </button>
+          </form>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <div id="source-modal" class="fixed inset-0 z-[70] hidden items-center justify-center bg-black/30 px-4">
+    <div class="max-h-[82vh] w-full max-w-3xl overflow-hidden rounded-xl border border-outline bg-white shadow-xl">
+      <div class="flex items-center justify-between border-b border-outline px-5 py-4">
+        <div>
+          <p id="source-modal-id" class="text-sm font-bold text-primary-dark"></p>
+          <h2 id="source-modal-title" class="mt-1 font-display text-lg font-bold text-text"></h2>
+        </div>
+        <button id="source-modal-close" class="rounded-full p-2 text-muted transition hover:bg-primary-soft hover:text-primary-dark" title="Dong">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </div>
+      <div id="source-modal-body" class="no-scrollbar max-h-[68vh] overflow-y-auto px-5 py-4 text-sm leading-7 text-text"></div>
+    </div>
+  </div>
+
+  <script>
+    const feed = document.getElementById("chat-feed").firstElementChild;
+    const form = document.getElementById("chat-form");
+    const input = document.getElementById("message-input");
+    const pipelineSelect = document.getElementById("pipeline");
+    const sendButton = document.getElementById("send-button");
+    const avatarContainer = document.getElementById("doctor-avatar");
+    const historyList = document.getElementById("chat-history");
+    const clearHistoryButton = document.getElementById("clear-history");
+    const sourceModal = document.getElementById("source-modal");
+    const sourceModalId = document.getElementById("source-modal-id");
+    const sourceModalTitle = document.getElementById("source-modal-title");
+    const sourceModalBody = document.getElementById("source-modal-body");
+    const sourceModalClose = document.getElementById("source-modal-close");
+
+    const HISTORY_KEY = "ai_hoi_chat_history_v1";
+
+    let loadingAnimation = null;
+    let doctorAvatarAnimation = null;
+    let currentSessionId = createSessionId();
+    let chatSessions = loadChatSessions();
+
+    async function loadJson(url) {
+      const response = await fetch(url);
+      if (!response.ok) throw new Error(`Không tải được ${url}`);
+      return response.json();
+    }
+
+    function mountLottie(container, animationData, options = {}) {
+      return lottie.loadAnimation({
+        container,
+        renderer: "svg",
+        loop: options.loop ?? true,
+        autoplay: true,
+        animationData
+      });
+    }
+
+    function mountDoctorAvatar(container) {
+      if (doctorAvatarAnimation) {
+        container.innerHTML = "";
+        mountLottie(container, doctorAvatarAnimation, { loop: true });
+      } else {
+        container.innerHTML = '<span class="material-symbols-outlined filled text-primary-dark">health_and_safety</span>';
+      }
+    }
+
+    function setFaviconFromLottie(animationData) {
+      const host = document.createElement("div");
+      host.style.position = "fixed";
+      host.style.left = "-9999px";
+      host.style.top = "-9999px";
+      host.style.width = "192px";
+      host.style.height = "192px";
+      document.body.appendChild(host);
+
+      const animation = lottie.loadAnimation({
+        container: host,
+        renderer: "svg",
+        loop: false,
+        autoplay: false,
+        animationData
+      });
+
+      animation.addEventListener("DOMLoaded", () => {
+        animation.goToAndStop(0, true);
+        const svg = host.querySelector("svg");
+        if (!svg) return;
+        const svgText = new XMLSerializer().serializeToString(svg);
+        const favicon = document.getElementById("favicon");
+        favicon.href = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgText)}`;
+        animation.destroy();
+        host.remove();
+      });
+    }
+
+    function scrollToBottom() {
+      document.getElementById("chat-feed").scrollTop = document.getElementById("chat-feed").scrollHeight;
+    }
+
+    function escapeHtml(value) {
+      return value
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#039;");
+    }
+
+    function formatAnswer(value) {
+      return escapeHtml(value).replace(/\n/g, "<br>");
+    }
+
+    function closeSourceModal() {
+      sourceModal.classList.add("hidden");
+      sourceModal.classList.remove("flex");
+    }
+
+    async function openSourceDetail(chunkId) {
+      sourceModalId.textContent = chunkId;
+      sourceModalTitle.textContent = "Dang tai nguon...";
+      sourceModalBody.innerHTML = '<p class="text-muted">Dang lay noi dung chunk tu Qdrant...</p>';
+      sourceModal.classList.remove("hidden");
+      sourceModal.classList.add("flex");
+
+      try {
+        const response = await fetch(`/api/source/${encodeURIComponent(chunkId)}`);
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.detail || "Khong tim thay source.");
+
+        sourceModalId.textContent = data.chunk_id || chunkId;
+        sourceModalTitle.textContent = data.title || "(Khong co title)";
+        sourceModalBody.innerHTML = `
+          <div class="mb-4 rounded-lg border border-outline bg-surface-low px-4 py-3">
+            <p class="text-xs font-bold uppercase tracking-wide text-muted">Question</p>
+            <p class="mt-1">${formatAnswer(data.question || "")}</p>
+          </div>
+          <div class="mb-4 rounded-lg border border-outline bg-white px-4 py-3">
+            <p class="text-xs font-bold uppercase tracking-wide text-muted">Answer</p>
+            <p class="mt-1">${formatAnswer(data.answer || "")}</p>
+          </div>
+          <details class="rounded-lg border border-outline bg-white px-4 py-3">
+            <summary class="cursor-pointer text-xs font-bold uppercase tracking-wide text-muted">Content day du</summary>
+            <p class="mt-3">${formatAnswer(data.content || "")}</p>
+          </details>
+          <p class="mt-3 text-xs text-muted">Stored ID: ${escapeHtml(data.stored_chunk_id || "")}</p>
+        `;
+      } catch (error) {
+        sourceModalTitle.textContent = "Khong mo duoc nguon";
+        sourceModalBody.innerHTML = `<p class="text-red-600">${escapeHtml(error.message)}</p>`;
+      }
+    }
+
+    function createSessionId() {
+      return `chat_${Date.now()}_${Math.random().toString(16).slice(2)}`;
+    }
+
+    function loadChatSessions() {
+      try {
+        return JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]");
+      } catch {
+        return [];
+      }
+    }
+
+    function saveChatSessions() {
+      localStorage.setItem(HISTORY_KEY, JSON.stringify(chatSessions.slice(0, 30)));
+    }
+
+    function getCurrentSession() {
+      let session = chatSessions.find((item) => item.id === currentSessionId);
+      if (!session) {
+        session = {
+          id: currentSessionId,
+          title: "Cuộc trò chuyện mới",
+          pipeline: pipelineSelect.value,
+          updatedAt: new Date().toISOString(),
+          messages: []
+        };
+        chatSessions.unshift(session);
+      }
+      return session;
+    }
+
+    function persistMessage(role, content, citations = [], latencyMs = null) {
+      const session = getCurrentSession();
+      session.messages.push({ role, content, citations, latencyMs });
+      session.pipeline = pipelineSelect.value;
+      session.updatedAt = new Date().toISOString();
+      if (role === "user" && (!session.title || session.title === "Cuộc trò chuyện mới")) {
+        session.title = content.slice(0, 56);
+      }
+      chatSessions = [session, ...chatSessions.filter((item) => item.id !== session.id)];
+      saveChatSessions();
+      renderChatHistory();
+    }
+
+    function renderChatHistory() {
+      if (!historyList) return;
+      if (!chatSessions.length) {
+        historyList.innerHTML = '<p class="rounded-lg border border-dashed border-outline bg-white/60 px-3 py-3 text-sm text-muted">Chua co cuoc tro chuyen nao.</p>';
+        return;
+      }
+      historyList.innerHTML = chatSessions.map((session) => `
+        <div class="history-row flex items-start gap-2 rounded-lg border px-2 py-2 transition ${session.id === currentSessionId ? "border-primary bg-white" : "border-outline bg-white/80 hover:border-primary"}">
+          <button data-session-id="${escapeHtml(session.id)}" class="history-item min-w-0 flex-1 text-left text-sm text-muted transition hover:text-primary-dark">
+            <span class="block truncate font-semibold ${session.id === currentSessionId ? "text-primary-dark" : ""}">${escapeHtml(session.title || "Cuoc tro chuyen")}</span>
+            <span class="mt-1 block text-xs text-muted">${escapeHtml(session.pipeline || "A")} - ${new Date(session.updatedAt).toLocaleString("vi-VN")}</span>
+          </button>
+          <button data-delete-session-id="${escapeHtml(session.id)}" class="delete-history-item shrink-0 rounded p-1 text-muted transition hover:bg-primary-soft hover:text-primary-dark" title="Xoa cuoc tro chuyen nay">
+            <span class="material-symbols-outlined text-[18px]">delete</span>
+          </button>
+        </div>
+      `).join("");
+      historyList.querySelectorAll(".history-item").forEach((button) => {
+        button.addEventListener("click", () => loadSession(button.dataset.sessionId));
+      });
+      historyList.querySelectorAll(".delete-history-item").forEach((button) => {
+        button.addEventListener("click", (event) => {
+          event.stopPropagation();
+          deleteSession(button.dataset.deleteSessionId);
+        });
+      });
+    }
+
+    function clearChatFeed() {
+      while (feed.children.length > 2) {
+        feed.removeChild(feed.lastElementChild);
+      }
+    }
+
+    function deleteSession(sessionId) {
+      const session = chatSessions.find((item) => item.id === sessionId);
+      if (!session) return;
+      const ok = window.confirm(`Xoa cuoc tro chuyen "${session.title || "Cuoc tro chuyen"}"?`);
+      if (!ok) return;
+
+      chatSessions = chatSessions.filter((item) => item.id !== sessionId);
+      if (currentSessionId === sessionId) {
+        currentSessionId = createSessionId();
+        clearChatFeed();
+      }
+      saveChatSessions();
+      renderChatHistory();
+      input.focus();
+    }
+
+    function loadSession(sessionId) {
+      const session = chatSessions.find((item) => item.id === sessionId);
+      if (!session) return;
+      currentSessionId = session.id;
+      pipelineSelect.value = session.pipeline || pipelineSelect.value;
+      clearChatFeed();
+      session.messages.forEach((message) => {
+        addMessage(message.role, message.content, message.citations || [], message.latencyMs ?? null, false);
+      });
+      renderChatHistory();
+      input.focus();
+    }
+
+    function addMessage(role, content, citations = [], latencyMs = null, persist = true) {
+      const wrapper = document.createElement("div");
+      const isUser = role === "user";
+      wrapper.className = `flex gap-4 items-end ${isUser ? "flex-row-reverse" : ""}`;
+
+      const avatar = document.createElement("div");
+      avatar.className = isUser
+        ? "flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-outline bg-white text-sm font-bold text-muted"
+        : "bot-avatar flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full border border-primary bg-white p-0.5 text-primary-dark shadow-sm";
+      if (isUser) {
+        avatar.innerHTML = "U";
+      } else {
+        mountDoctorAvatar(avatar);
+      }
+
+      const bubble = document.createElement("div");
+      bubble.className = isUser
+        ? "max-w-[86%] rounded-2xl rounded-br-sm bg-primary px-5 py-3 text-[15px] leading-7 text-white shadow-sm"
+        : "max-w-[86%] rounded-2xl rounded-bl-sm border border-outline bg-white px-5 py-4 text-[15px] leading-7 text-text shadow-sm";
+
+      let html = formatAnswer(content);
+      if (citations.length) {
+        html += '<div class="mt-4 border-t border-outline pt-3">';
+        html += '<p class="mb-2 text-xs font-bold uppercase tracking-wide text-muted">Nguồn truy hồi</p>';
+        html += citations.map((item) => `
+          <button type="button" data-source-id="${escapeHtml(item.chunk_id)}" class="source-link mb-2 block w-full border-l-4 border-primary bg-transparent pl-3 text-left text-sm text-muted transition hover:bg-primary-soft/50">
+            <span class="font-semibold text-primary-dark">${escapeHtml(item.chunk_id)}</span>
+            - ${escapeHtml(item.title || item.source || "")}
+            <span class="text-xs">score=${Number(item.score || 0).toFixed(3)}</span>
+          </button>
+        `).join("");
+        html += "</div>";
+      }
+      if (latencyMs !== null) {
+        html += `<p class="mt-3 text-xs text-muted">Latency: ${latencyMs} ms</p>`;
+      }
+
+      bubble.innerHTML = html;
+      wrapper.appendChild(avatar);
+      wrapper.appendChild(bubble);
+      feed.appendChild(wrapper);
+      bubble.querySelectorAll(".source-link").forEach((button) => {
+        button.addEventListener("click", () => openSourceDetail(button.dataset.sourceId));
+      });
+      scrollToBottom();
+      if (persist) {
+        persistMessage(role, content, citations, latencyMs);
+      }
+      return wrapper;
+    }
+
+    function addLoadingMessage() {
+      const wrapper = document.createElement("div");
+      wrapper.className = "flex gap-4 items-end";
+      wrapper.innerHTML = `
+        <div class="bot-avatar flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full border border-primary bg-white p-0.5 text-primary-dark shadow-sm">
+          <span class="material-symbols-outlined filled">health_and_safety</span>
+        </div>
+        <div class="flex max-w-[86%] items-center gap-3 rounded-2xl rounded-bl-sm border border-outline bg-white px-5 py-3 shadow-sm">
+          <div class="loading-lottie h-16 w-16"></div>
+          <span class="text-sm font-medium text-muted">AI hỏi đang tìm thông tin phù hợp...</span>
+        </div>
+      `;
+      feed.appendChild(wrapper);
+      mountDoctorAvatar(wrapper.querySelector(".bot-avatar"));
+      const loadingBox = wrapper.querySelector(".loading-lottie");
+      if (loadingAnimation) {
+        mountLottie(loadingBox, loadingAnimation, { loop: true });
+      } else {
+        loadingBox.innerHTML = '<span class="material-symbols-outlined filled text-4xl text-primary">hourglass_top</span>';
+      }
+      scrollToBottom();
+      return wrapper;
+    }
+
+    async function sendMessage(question) {
+      addMessage("user", question);
+      input.value = "";
+      sendButton.disabled = true;
+      const loadingNode = addLoadingMessage();
+
+      try {
+        const response = await fetch("/api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            question,
+            pipeline: pipelineSelect.value
+          })
+        });
+
+        const data = await response.json();
+        if (!response.ok) {
+          throw new Error(data.detail || "Có lỗi khi gọi API.");
+        }
+
+        loadingNode.remove();
+        addMessage("assistant", data.answer, data.citations || [], data.latency_ms);
+      } catch (error) {
+        loadingNode.remove();
+        addMessage("assistant", `Xin lỗi, hệ thống đang gặp lỗi: ${error.message}`);
+      } finally {
+        sendButton.disabled = false;
+        input.focus();
+      }
+    }
+
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const question = input.value.trim();
+      if (question) sendMessage(question);
+    });
+
+    function resetChat() {
+      currentSessionId = createSessionId();
+      clearChatFeed();
+      renderChatHistory();
+      input.focus();
+    }
+
+    document.getElementById("new-chat").addEventListener("click", resetChat);
+    document.getElementById("new-chat-top").addEventListener("click", resetChat);
+    clearHistoryButton?.addEventListener("click", () => {
+      if (!chatSessions.length) return;
+      const ok = window.confirm("Xoa toan bo lich su chat?");
+      if (!ok) return;
+      chatSessions = [];
+      currentSessionId = createSessionId();
+      saveChatSessions();
+      clearChatFeed();
+      renderChatHistory();
+      input.focus();
+    });
+    sourceModalClose.addEventListener("click", closeSourceModal);
+    sourceModal.addEventListener("click", (event) => {
+      if (event.target === sourceModal) closeSourceModal();
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") closeSourceModal();
+    });
+    renderChatHistory();
+
+    Promise.all([
+      loadJson("/assets/doctor_avatar.json"),
+      loadJson("/assets/loading.json")
+    ]).then(([doctorAvatar, loading]) => {
+      doctorAvatarAnimation = doctorAvatar;
+      loadingAnimation = loading;
+      mountLottie(avatarContainer, doctorAvatar, { loop: true });
+      document.querySelectorAll(".bot-avatar").forEach(mountDoctorAvatar);
+      setFaviconFromLottie(doctorAvatar);
+    }).catch((error) => {
+      console.error(error);
+      avatarContainer.innerHTML = '<span class="material-symbols-outlined filled text-primary-dark">health_and_safety</span>';
+    });
+  </script>
+</body>
+</html>

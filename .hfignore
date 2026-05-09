@@ -1,0 +1,46 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+
+# Virtual environments
+.venv/
+.venv-*/
+venv/
+env/
+
+# Local secrets and environment files
+.env
+docker/.env
+*.env
+
+# Docker / Qdrant runtime data
+docker_data/
+qdrant_storage/
+qdrant_storage_server/
+
+# Large local datasets and generated exports
+rag_embedding_export/
+qa_dataset_full.jsonl/
+training_data/*.jsonl
+training_data/*.json
+SFT_QLORA_Adapter/
+Video/
+
+# Evaluation outputs can contain generated answers/logs
+evaluation_results/
+
+# Local reports / temporary Office locks
+~$*.docx
+*.tmp
+
+# Large generated analysis files
+record_length_long_records.csv
+record_length_report.json
+index_version.json
+
+# Local BM25 / SQLite outputs
+*.sqlite
+*.db
+*.pkl

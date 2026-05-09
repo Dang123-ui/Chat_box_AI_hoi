@@ -1,0 +1,20 @@
+SFT training summary
+
+File: training_data/sft_messages.jsonl
+Rows: 20,000
+Method for Pipeline C/D: SFT LoRA only
+
+Pipeline C:
+- Uses the fine-tuned SFT LoRA model.
+- No RAG context.
+- No real citation metrics or retrieval metrics.
+
+Pipeline D:
+- Uses the same fine-tuned SFT LoRA model.
+- Backend adds RAG context and chunk_id at inference time.
+- No PPO, DPO, or RLHF training is used.
+
+Validation:
+- JSON parse errors: 0
+- Schema: messages = system, user, assistant
+- Required metadata: source_chunk_id

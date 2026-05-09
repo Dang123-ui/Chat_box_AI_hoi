@@ -1,0 +1,36 @@
+services:
+  qdrant:
+    image: qdrant/qdrant:latest
+    container_name: ai-hoi-qdrant
+    ports:
+      - "6333:6333"
+      - "6334:6334"
+    volumes:
+      - qdrant_data:/qdrant/storage
+
+  fastapi:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    container_name: ai-hoi-fastapi
+    depends_on:
+      - qdrant
+    ports:
+      - "8000:8000"
+    environment:
+      MEDICAL_QA_CONFIG: docker/pipelines.docker.json
+      COLAB_QWEN_BASE_URL: ${COLAB_QWEN_BASE_URL:-}
+      COLAB_QWEN_FINETUNED_URL: ${COLAB_QWEN_FINETUNED_URL:-}
+      REMOTE_QWEN_TIMEOUT: ${REMOTE_QWEN_TIMEOUT:-300}
+      REMOTE_QWEN_MAX_NEW_TOKENS: ${REMOTE_QWEN_MAX_NEW_TOKENS:-512}
+      REMOTE_QWEN_TEMPERATURE: ${REMOTE_QWEN_TEMPERATURE:-0.2}
+      REMOTE_QWEN_TOP_P: ${REMOTE_QWEN_TOP_P:-0.9}
+      REMOTE_QWEN_REPETITION_PENALTY: ${REMOTE_QWEN_REPETITION_PENALTY:-1.05}
+    volumes:
+      - ..:/app
+      - hf_cache:/root/.cache/huggingface
+    command: python -m uvicorn server:app --host 0.0.0.0 --port 8000 --reload
+
+volumes:
+  qdrant_data:
+  hf_cache:

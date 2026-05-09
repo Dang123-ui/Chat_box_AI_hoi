@@ -1,0 +1,15 @@
+__pycache__/
+*.pyc
+.git/
+.venv/
+venv/
+env/
+logs/
+qdrant_storage/
+qdrant_storage_server/
+docker_data/
+medical_qa_bm25.pkl
+medical_qa_fts.sqlite
+medical_qa_sparse.sqlite
+record_length_long_records.csv
+record_length_long_records_sample.csv

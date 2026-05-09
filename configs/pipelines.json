@@ -1,0 +1,50 @@
+{
+  "data_path": "qa_dataset_full.jsonl/qa_dataset_rag_preprocessed.jsonl",
+  "index_path": "qdrant_storage",
+  "logs_dir": "logs",
+  "retrieval": {
+    "backend": "qdrant_hybrid",
+    "qdrant_path": "qdrant_storage",
+    "qdrant_url": "",
+    "collection_name": "medical_qa",
+    "dense_model": "BAAI/bge-m3",
+    "bm25_path": "medical_qa_sparse.sqlite",
+    "version_path": "index_version.json",
+    "deduplicate": true,
+    "chunking": {
+      "strategy": "qa_hybrid_long_answer_window",
+      "long_threshold_tokens": 900,
+      "target_tokens": 500,
+      "overlap_tokens": 80,
+      "note": "Record ngắn giữ nguyên 1 record = 1 chunk. Record dài hơn long_threshold_tokens sẽ tách phần answer thành nhiều chunk 500/80, mỗi chunk vẫn giữ title + question."
+    },
+    "dense_top_k": 20,
+    "sparse_top_k": 20,
+    "top_k": 8,
+    "fusion": "rrf",
+    "rrf_k": 60,
+    "rerank_top_n": 8,
+    "reranker_model": "",
+    "final_context_chunks": 3,
+    "batch_size": 128
+  },
+  "generation": {
+    "temperature": 0.2,
+    "max_output_tokens": 512
+  },
+  "token_pricing": {
+    "input_per_1k": 0.0,
+    "output_per_1k": 0.0,
+    "currency": "USD"
+  },
+  "models": {
+    "base": {
+      "provider": "remote_qwen",
+      "name": "env:COLAB_QWEN_BASE_URL"
+    },
+    "finetuned": {
+      "provider": "remote_qwen",
+      "name": "env:COLAB_QWEN_FINETUNED_URL"
+    }
+  }
+}
